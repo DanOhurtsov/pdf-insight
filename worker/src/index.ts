@@ -2,6 +2,7 @@ import { MAX_REQUEST_BYTES, analyzeRequestSchema } from '../../src/lib/contract'
 import type { AnalyzeResponse, ApiErrorCode } from '../../src/lib/contract';
 import { AnalysisError, analyzeDocument, createWorkersAiRunner } from './analyze';
 import type { AiBinding, ModelRunner } from './analyze';
+import { WindowLimiter } from './rateLimit';
 
 /**
  * PDF Insight API proxy (Cloudflare Worker).
@@ -27,7 +28,11 @@ export interface Env {
 export interface Dependencies {
   runModel?: ModelRunner;
   now?: () => number;
+  limiter?: WindowLimiter;
 }
+
+/** 5 analyses per minute per IP, mirrored by the RATE_LIMITER binding. */
+const isolateLimiter = new WindowLimiter(5, 60_000);
 
 const DEFAULT_TIMEOUT_MS = 40_000;
 
@@ -128,18 +133,19 @@ async function handleAnalyze(
   const now = deps.now ?? Date.now;
   const started = now();
 
-  if (env.RATE_LIMITER) {
-    const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
-    const { success } = await env.RATE_LIMITER.limit({ key: ip });
-    if (!success) {
-      log({ event: 'analyze', outcome: 'rate_limited' });
-      return errorResponse(
-        'rate_limited',
-        'Zbyt wiele żądań. Odczekaj minutę i spróbuj ponownie.',
-        origin,
-        { 'Retry-After': '60' },
-      );
-    }
+  const ip = request.headers.get('CF-Connecting-IP') ?? 'unknown';
+  const limiter = deps.limiter ?? isolateLimiter;
+  const allowed =
+    limiter.allow(ip, started) &&
+    (env.RATE_LIMITER === undefined || (await env.RATE_LIMITER.limit({ key: ip })).success);
+  if (!allowed) {
+    log({ event: 'analyze', outcome: 'rate_limited' });
+    return errorResponse(
+      'rate_limited',
+      'Zbyt wiele żądań. Odczekaj minutę i spróbuj ponownie.',
+      origin,
+      { 'Retry-After': '60' },
+    );
   }
 
   const contentType = request.headers.get('Content-Type') ?? '';
