@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApiError, requestAnalysis } from '../api/analyze';
 import { PdfError, extractPdf } from '../lib/pdf';
+import { addToHistory, clearHistory, loadHistory } from '../lib/history';
+import type { HistoryEntry } from '../lib/history';
 import type { ExtractedPdf } from '../lib/pdf';
 import type { Analysis } from '../lib/schema';
+import { HistoryList } from './HistoryList';
 import { ResultView } from './ResultView';
 import { ErrorPanel, ProgressPanel, ReadyPanel } from './StatusPanels';
 import { UploadZone } from './UploadZone';
@@ -12,7 +15,7 @@ type AppState =
   | { status: 'reading'; fileName: string }
   | { status: 'ready'; doc: ExtractedPdf }
   | { status: 'analyzing'; doc: ExtractedPdf; startedAt: number }
-  | { status: 'result'; doc: ExtractedPdf; result: Analysis; durationMs: number }
+  | { status: 'result'; doc?: ExtractedPdf; result: Analysis; durationMs: number | null }
   | { status: 'error'; title: string; message: string; doc?: ExtractedPdf };
 
 const STEPS = ['Wgranie PDF', 'Odczyt tekstu', 'Analiza AI', 'Wynik'] as const;
@@ -35,6 +38,7 @@ function currentStep(state: AppState): number {
 
 export function App() {
   const [state, setState] = useState<AppState>({ status: 'idle' });
+  const [history, setHistory] = useState<HistoryEntry[]>(() => loadHistory());
   const abortRef = useRef<AbortController | null>(null);
 
   // Dropping a file outside the drop zone must not navigate away from the app.
@@ -73,12 +77,9 @@ export function App() {
     try {
       const response = await requestAnalysis(doc, { signal: controller.signal });
       if (controller.signal.aborted) return;
-      setState({
-        status: 'result',
-        doc,
-        result: response.result,
-        durationMs: Date.now() - startedAt,
-      });
+      const durationMs = Date.now() - startedAt;
+      setState({ status: 'result', doc, result: response.result, durationMs });
+      setHistory(addToHistory(response.result, durationMs));
     } catch (error) {
       if (controller.signal.aborted) return;
       setState({
@@ -98,6 +99,16 @@ export function App() {
   const reset = useCallback(() => {
     abortRef.current?.abort();
     setState({ status: 'idle' });
+  }, []);
+
+  const openHistory = useCallback((entry: HistoryEntry) => {
+    abortRef.current?.abort();
+    setState({ status: 'result', result: entry.result, durationMs: entry.durationMs });
+  }, []);
+
+  const removeHistory = useCallback(() => {
+    clearHistory();
+    setHistory([]);
   }, []);
 
   const cancel = useCallback(() => {
@@ -150,6 +161,7 @@ export function App() {
               potwierdzeniu, wysyłany jest wyłącznie wyodrębniony tekst — trafia on do zewnętrznego
               dostawcy AI (Cloudflare Workers AI).
             </p>
+            <HistoryList entries={history} onOpen={openHistory} onClear={removeHistory} />
           </>
         )}
 
@@ -203,9 +215,10 @@ export function App() {
             <ResultView
               result={state.result}
               durationMs={state.durationMs}
-              lastIncludedPage={state.doc.lastIncludedPage}
+              lastIncludedPage={state.doc?.lastIncludedPage}
             />
             <UploadZone onFile={(file) => void handleFile(file)} disabled={busy} compact />
+            <HistoryList entries={history} onOpen={openHistory} onClear={removeHistory} />
           </>
         )}
       </main>

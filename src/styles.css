@@ -436,7 +436,7 @@ p {
 
 .meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 0.75rem 1.5rem;
   margin: 1rem 0 0;
 }
@@ -585,4 +585,66 @@ td.num {
   td.num {
     white-space: normal;
   }
+}
+
+/* History */
+.button--small {
+  min-height: 36px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.875rem;
+}
+
+.history__header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.history__title {
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+.history__note {
+  font-size: 0.85rem;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.history__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.history__item {
+  width: 100%;
+  display: grid;
+  gap: 0.15rem;
+  text-align: left;
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  min-height: 44px;
+}
+
+.history__item:hover {
+  background: var(--surface-2);
+}
+
+.history__name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.history__meta {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
 }
