@@ -1,0 +1,26 @@
+# dependencies & build output
+node_modules
+dist
+dist-ssr
+coverage
+.wrangler
+
+# environment files (never commit real values)
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+*.local
+
+# test data that must not be published
+*.pdf
+!tests/fixtures/**/*.pdf
+
+# logs & OS/editor files
+*.log
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+.idea
