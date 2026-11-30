@@ -1,0 +1,4 @@
+# Copy to worker/.dev.vars for local `npm run dev:api`.
+# No API key is needed: Workers AI is accessed through the "AI" binding
+# (wrangler uses your Cloudflare login for remote AI calls during dev).
+ALLOWED_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
