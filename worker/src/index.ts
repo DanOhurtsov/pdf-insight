@@ -21,6 +21,11 @@ export interface Env {
   /** Comma-separated list of exact origins allowed to call the API. */
   ALLOWED_ORIGINS: string;
   AI_MODEL: string;
+  /**
+   * Model with a larger context window, used for texts longer than
+   * LONG_TEXT_CHARS (the default model's 24k-token window is too small for them).
+   */
+  AI_MODEL_LONG?: string;
   /** Per-attempt model timeout in milliseconds (string, from vars). */
   AI_TIMEOUT_MS?: string;
 }
@@ -35,6 +40,17 @@ export interface Dependencies {
 const isolateLimiter = new WindowLimiter(5, 60_000);
 
 const DEFAULT_TIMEOUT_MS = 40_000;
+
+/**
+ * ~40k characters of Polish text is ~15k tokens: with the system prompt and
+ * the output cap it stays well inside a 24k-token context window.
+ */
+export const LONG_TEXT_CHARS = 40_000;
+
+export function selectModel(env: Env, chars: number): string {
+  const long = env.AI_MODEL_LONG?.trim();
+  return chars > LONG_TEXT_CHARS && long ? long : env.AI_MODEL;
+}
 
 const ERROR_STATUS: Record<ApiErrorCode, number> = {
   bad_request: 400,
@@ -169,20 +185,30 @@ async function handleAnalyze(
     return errorResponse('bad_request', 'Nieprawidłowe dane żądania.', origin);
   }
 
-  const runModel = deps.runModel ?? createWorkersAiRunner(env.AI, env.AI_MODEL);
-  const timeout = Number(env.AI_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
   const chars = parsed.data.pages.reduce((sum, page) => sum + page.text.length, 0);
+  const model = selectModel(env, chars);
+  const runModel = deps.runModel ?? createWorkersAiRunner(env.AI, model);
+  const timeout = Number(env.AI_TIMEOUT_MS ?? DEFAULT_TIMEOUT_MS);
 
   try {
-    const { result, attempts } = await analyzeDocument(parsed.data, {
+    const { result, attempts, attemptMs } = await analyzeDocument(parsed.data, {
       runModel,
       attemptTimeoutMs: Number.isFinite(timeout) && timeout > 0 ? timeout : DEFAULT_TIMEOUT_MS,
+      now,
     });
     const durationMs = now() - started;
-    log({ event: 'analyze', outcome: 'ok', attempts, durationMs, chars, model: env.AI_MODEL });
+    log({
+      event: 'analyze',
+      outcome: 'ok',
+      attempts,
+      attemptMs: attemptMs.join(','),
+      durationMs,
+      chars,
+      model,
+    });
     const response: AnalyzeResponse = {
       result,
-      meta: { model: env.AI_MODEL, attempts, durationMs },
+      meta: { model, attempts, durationMs },
     };
     return json(response, 200, origin);
   } catch (error) {
@@ -192,9 +218,10 @@ async function handleAnalyze(
         event: 'analyze',
         outcome: error.code,
         attempts: error.attempts,
+        attemptMs: error.attemptMs.join(','),
         durationMs,
         chars,
-        model: env.AI_MODEL,
+        model,
       });
       return errorResponse(error.code, error.message, origin);
     }

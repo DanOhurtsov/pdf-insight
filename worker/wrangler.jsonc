@@ -9,7 +9,9 @@
     // Production CORS: only the GitHub Pages origin of the demo.
     // Local development overrides this in worker/.dev.vars (see .dev.vars.example).
     "ALLOWED_ORIGINS": "https://danohurtsov.github.io",
-    "AI_MODEL": "@cf/mistralai/mistral-small-3.1-24b-instruct",
+    // Fast default (24k-token context); texts over 40k chars go to AI_MODEL_LONG (128k).
+    "AI_MODEL": "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
+    "AI_MODEL_LONG": "@cf/mistralai/mistral-small-3.1-24b-instruct",
     "AI_TIMEOUT_MS": "40000",
   },
   // 5 analyses per minute per client IP.

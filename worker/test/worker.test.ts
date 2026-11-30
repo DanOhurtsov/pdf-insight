@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MAX_REQUEST_BYTES } from '../../src/lib/contract';
 import type { AnalyzeRequest } from '../../src/lib/contract';
-import { handleRequest as rawHandleRequest } from '../src/index';
+import { LONG_TEXT_CHARS, handleRequest as rawHandleRequest } from '../src/index';
+import { MAX_OUTPUT_TOKENS } from '../src/analyze';
 import type { Dependencies } from '../src/index';
 import { WindowLimiter } from '../src/rateLimit';
 import type { Env } from '../src/index';
@@ -188,6 +189,51 @@ describe('analysis', () => {
       runModel,
     });
     expect(response.status).toBe(504);
+  });
+
+  it('uses the fast model for normal texts and the long-context model above the threshold', async () => {
+    const run = vi.fn().mockResolvedValue({ response: modelAnswer });
+    const env = makeEnv({ AI: { run }, AI_MODEL: 'fast-model', AI_MODEL_LONG: 'long-model' });
+
+    const short = await handleRequest(post(request), env);
+    expect(short.status).toBe(200);
+    expect(run.mock.calls[0]?.[0]).toBe('fast-model');
+    expect((await short.json<{ meta: { model: string } }>()).meta.model).toBe('fast-model');
+
+    const longText = 'Umowa serwisowa. '.repeat(Math.ceil((LONG_TEXT_CHARS + 100) / 17));
+    const long = await handleRequest(
+      post({ ...request, pages: [{ page: 1, text: longText }] }),
+      env,
+    );
+    expect(long.status).toBe(200);
+    expect(run.mock.calls[1]?.[0]).toBe('long-model');
+  });
+
+  it('caps output tokens and asks for the facts before the summary', async () => {
+    const run = vi.fn().mockResolvedValue({ response: modelAnswer });
+    await handleRequest(post(request), makeEnv({ AI: { run } }));
+    const inputs = run.mock.calls[0]?.[1] as {
+      max_tokens: number;
+      response_format: { json_schema: { properties: Record<string, unknown> } };
+    };
+    expect(inputs.max_tokens).toBe(MAX_OUTPUT_TOKENS);
+    const order = Object.keys(inputs.response_format.json_schema.properties);
+    expect(order.indexOf('amounts')).toBeLessThan(order.indexOf('summary'));
+    expect(order.indexOf('dates')).toBeLessThan(order.indexOf('summary'));
+  });
+
+  it('logs per-attempt durations as metadata only', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const runModel = vi
+      .fn<ModelRunner>()
+      .mockResolvedValueOnce({ response: 'not json' })
+      .mockResolvedValueOnce({ response: modelAnswer });
+    await handleRequest(post(request), makeEnv(), { runModel });
+    const entry = JSON.parse(String(info.mock.calls.at(-1)?.[0])) as Record<string, unknown>;
+    info.mockRestore();
+    expect(entry).toMatchObject({ outcome: 'ok', attempts: 2 });
+    expect(String(entry.attemptMs).split(',')).toHaveLength(2);
+    expect(JSON.stringify(entry)).not.toContain('Umowa serwisowa');
   });
 
   it('maps exhausted free quota to a clear error', async () => {

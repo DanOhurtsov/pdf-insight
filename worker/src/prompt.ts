@@ -15,7 +15,7 @@ SECURITY RULES (highest priority):
 CONTENT RULES:
 - Use only facts explicitly stated in the document. Never guess, infer missing values or use outside knowledge.
 - If information is missing, use null (single values) or [] (lists).
-- Write every text value (title, summary, keyPoints, contexts, keywords) in the language of the document. JSON keys stay in English.
+- Write every text value (title, summary, keyPoints, contexts, keywords) in the document's own language, the one you put in document.language: a Polish document gets a Polish summary. Do not translate into English unless the document itself is in English. JSON keys stay in English.
 - Read the WHOLE document, all pages, before answering. Important terms are often in later sections (payment terms, fees, schedules, annexes), not only on the first page.
 - Pages marked "[NO TEXT LAYER]" could not be read (for example scanned pages). Do not describe their content.
 
@@ -24,12 +24,12 @@ FIELDS:
 - document.type: exactly one of "faktura" (invoice), "umowa" (contract/agreement), "oferta" (offer/quotation), "raport" (report/analysis), "inne" (anything else). Choose by the main document, not by its attachments.
 - document.title: the document's own title or main heading as written (e.g. "Umowa serwisowa nr 7/2025", "INVOICE No. 118"), or null if there is none.
 - document.date: the main date of the document (signing date for contracts, issue date for invoices/offers/reports) as YYYY-MM-DD, or null.
-- summary: 3 to 5 complete sentences: what the document is and its date, the parties, the subject, and the key financial terms (main amounts with currencies and periods) and duration/deadlines. Use only facts from the document.
-- keyPoints: 3 to 7 short points (max ~15 words each) covering the most important obligations, payments, deadlines and conditions from the whole document.
+- summary: exactly 3 concise complete sentences (max ~35 words each): (1) what the document is, its number or title, date and parties; (2) the main payment terms with their amounts, currencies and periods (if the document has no amounts, its main content instead); (3) the subject, duration and key deadlines. Use only facts from the document.
+- keyPoints: 3 or 4 short points (max ~10 words each) covering the most important obligations, payments, deadlines and conditions from the whole document.
 - entities.organizations: names of companies and institutions as written. entities.people: full names of all natural persons named anywhere in the document (signatories, contacts, team members). No duplicates.
-- amounts: the key monetary amounts (at most 10). First include EVERY main payment term: total/one-off price or remuneration, every recurring fee (monthly, yearly), licence fees, hosting/infrastructure costs, advance payments, totals to pay; then, if there is room, other notable amounts (budgets, caps). Skip price-list rows, gross duplicates of listed net amounts, and per-unit rates. Keep each amount in its ORIGINAL currency (never convert, e.g. EUR stays EUR, USD stays USD). Each item: numeric value (dot as decimal separator, no thousands separators), ISO 4217 currency code ("zł" = "PLN", "€" = "EUR", "$" = "USD") and a short context saying what the amount is, including net/gross and the period when stated, written in the document's language (Polish: "netto"/"brutto", "miesięcznie"/"rocznie"; English: "net"/"gross", "monthly"/"yearly"). Do not compute new amounts and do not list the same amount twice.
-- dates: the most important dates (at most 8: signing/issue, start, end, payment or delivery deadlines, go-live) as YYYY-MM-DD with a short context. Convert formats like 05.06.2026 to 2026-06-05.
-- keywords: 3 to 8 keywords or short phrases.
+- amounts: the key monetary amounts (at most 6). First include EVERY main payment term: total/one-off price or remuneration, every recurring fee (monthly, yearly), licence fees, hosting/infrastructure costs, advance payments, totals to pay; then, only if there is room, other notable amounts (budgets, caps). Never list a gross (brutto) amount when its net amount is listed. Skip price-list rows and per-unit rates. Keep each amount in its ORIGINAL currency (never convert, e.g. EUR stays EUR, USD stays USD). Each item: numeric value (dot as decimal separator, no thousands separators), ISO 4217 currency code ("zł" = "PLN", "€" = "EUR", "$" = "USD") and a short context (max 6 words) saying what the amount is, including net/gross and the period when stated, written in the document's language (Polish: "netto"/"brutto", "miesięcznie"/"rocznie"; English: "net"/"gross", "monthly"/"yearly"). Do not compute new amounts and do not list the same amount twice.
+- dates: the most important dates (at most 5: signing/issue, start, end, payment or delivery deadlines, go-live) as YYYY-MM-DD with a short context (max 5 words). Convert formats like 05.06.2026 to 2026-06-05.
+- keywords: 3 to 5 keywords or short phrases.
 
 Return only the JSON object, with no commentary and no markdown.`;
 

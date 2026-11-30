@@ -92,12 +92,14 @@ export function validateAnalysis(input: unknown): ValidationResult {
 /**
  * JSON Schema handed to the LLM (structured output). `extraction`,
  * `fileName` and `pages` come from the file itself, so the model is not asked
- * for them.
+ * for them. Facts (entities, amounts, dates) come before `summary` so the
+ * model writes the summary after extracting them; the final result keeps the
+ * field order of `analysisSchema` (built by `normalizeAnalysis`).
  */
 export const modelOutputJsonSchema = {
   type: 'object',
   additionalProperties: false,
-  required: ['document', 'summary', 'keyPoints', 'entities', 'amounts', 'dates', 'keywords'],
+  required: ['document', 'entities', 'amounts', 'dates', 'summary', 'keyPoints', 'keywords'],
   properties: {
     document: {
       type: 'object',
@@ -113,8 +115,6 @@ export const modelOutputJsonSchema = {
         },
       },
     },
-    summary: { type: 'string', description: '3-5 sentences in the document language' },
-    keyPoints: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 7 },
     entities: {
       type: 'object',
       additionalProperties: false,
@@ -149,6 +149,8 @@ export const modelOutputJsonSchema = {
         },
       },
     },
+    summary: { type: 'string', description: '3-5 sentences in the document language' },
+    keyPoints: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 7 },
     keywords: { type: 'array', items: { type: 'string' }, maxItems: MAX_KEYWORDS },
   },
 } as const;

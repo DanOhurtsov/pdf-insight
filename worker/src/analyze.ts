@@ -15,12 +15,20 @@ export type ModelRunner = (messages: ChatMessage[], signal: AbortSignal) => Prom
 export class AnalysisError extends Error {
   readonly code: 'invalid_ai_response' | 'ai_timeout' | 'ai_unavailable' | 'quota_exceeded';
   readonly attempts: number;
+  /** Duration of each model call in ms (for metadata-only logs). */
+  readonly attemptMs: number[];
 
-  constructor(code: AnalysisError['code'], message: string, attempts: number) {
+  constructor(
+    code: AnalysisError['code'],
+    message: string,
+    attempts: number,
+    attemptMs: number[] = [],
+  ) {
     super(message);
     this.name = 'AnalysisError';
     this.code = code;
     this.attempts = attempts;
+    this.attemptMs = attemptMs;
   }
 }
 
@@ -29,6 +37,7 @@ export interface AnalyzeOptions {
   attemptTimeoutMs: number;
   /** Total number of model calls (1 initial + retries after an invalid answer). */
   maxAttempts?: number;
+  now?: () => number;
 }
 
 /** Extracts the JSON object from a provider response (object, string, or fenced string). */
@@ -63,12 +72,17 @@ async function withTimeout<T>(run: (signal: AbortSignal) => Promise<T>, ms: numb
   }
 }
 
-function classifyProviderError(error: unknown, attempts: number): AnalysisError {
+function classifyProviderError(
+  error: unknown,
+  attempts: number,
+  attemptMs: number[],
+): AnalysisError {
   if (error instanceof DOMException && error.name === 'TimeoutError') {
     return new AnalysisError(
       'ai_timeout',
       'Model AI nie odpowiedział w wymaganym czasie.',
       attempts,
+      attemptMs,
     );
   }
   const message = error instanceof Error ? error.message : '';
@@ -77,15 +91,21 @@ function classifyProviderError(error: unknown, attempts: number): AnalysisError 
       'quota_exceeded',
       'Wyczerpano dzienny limit darmowego API AI. Spróbuj ponownie jutro.',
       attempts,
+      attemptMs,
     );
   }
-  return new AnalysisError('ai_unavailable', 'Usługa AI jest chwilowo niedostępna.', attempts);
+  return new AnalysisError(
+    'ai_unavailable',
+    'Usługa AI jest chwilowo niedostępna.',
+    attempts,
+    attemptMs,
+  );
 }
 
 export async function analyzeDocument(
   request: AnalyzeRequest,
   options: AnalyzeOptions,
-): Promise<{ result: Analysis; attempts: number }> {
+): Promise<{ result: Analysis; attempts: number; attemptMs: number[] }> {
   const maxAttempts = options.maxAttempts ?? 2;
   const messages: ChatMessage[] = [
     { role: 'system', content: SYSTEM_PROMPT },
@@ -101,16 +121,21 @@ export async function analyzeDocument(
     },
   };
 
+  const now = options.now ?? Date.now;
+  const attemptMs: number[] = [];
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     let output: unknown;
+    const attemptStarted = now();
     try {
       output = await withTimeout(
         (signal) => options.runModel(messages, signal),
         options.attemptTimeoutMs,
       );
     } catch (error) {
-      throw classifyProviderError(error, attempt);
+      attemptMs.push(now() - attemptStarted);
+      throw classifyProviderError(error, attempt, attemptMs);
     }
+    attemptMs.push(now() - attemptStarted);
 
     let issues: string[];
     let rawText: string;
@@ -118,7 +143,7 @@ export async function analyzeDocument(
       const parsed = parseModelOutput(output);
       rawText = JSON.stringify(parsed);
       const validation = validateAnalysis(normalizeAnalysis(parsed, meta));
-      if (validation.success) return { result: validation.data, attempts: attempt };
+      if (validation.success) return { result: validation.data, attempts: attempt, attemptMs };
       issues = validation.issues;
     } catch {
       issues = ['The answer was not a valid JSON object.'];
@@ -134,8 +159,16 @@ export async function analyzeDocument(
     'invalid_ai_response',
     'Model AI zwrócił odpowiedź niezgodną ze schematem.',
     maxAttempts,
+    attemptMs,
   );
 }
+
+/**
+ * Upper bound for one answer. A full answer under the current prompt takes
+ * ~400-800 tokens; the cap stops runaway generation from eating the time budget
+ * (a cut-off answer fails validation and uses the single retry).
+ */
+export const MAX_OUTPUT_TOKENS = 1200;
 
 /**
  * Narrow view of the Workers AI binding. The generated `Ai` type is a large
@@ -150,7 +183,7 @@ export function createWorkersAiRunner(ai: AiBinding, model: string): ModelRunner
     ai.run(model, {
       messages,
       response_format: { type: 'json_schema', json_schema: modelOutputJsonSchema },
-      max_tokens: 2500,
+      max_tokens: MAX_OUTPUT_TOKENS,
       temperature: 0.1,
     });
 }
