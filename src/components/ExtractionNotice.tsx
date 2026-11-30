@@ -24,7 +24,9 @@ export function ExtractionNotice({
             {pagesWithoutText.length === 1 ? 'Strona ' : 'Strony '}
             <strong>{formatPageList(pagesWithoutText)}</strong> z {pageCount}{' '}
             {pagesWithoutText.length === 1 ? 'nie zawiera' : 'nie zawierają'} warstwy tekstowej
-            (prawdopodobnie skan lub obraz). Ich treść nie jest uwzględniona w wyniku.
+            (prawdopodobnie skan lub obraz).{' '}
+            {pagesWithoutText.length === 1 ? 'Jej treść nie jest' : 'Ich treść nie jest'}{' '}
+            uwzględniona w wyniku.
           </li>
         )}
         {truncated && (

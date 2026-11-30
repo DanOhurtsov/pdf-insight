@@ -47,6 +47,15 @@ export function formatIsoDate(value: string): string {
   return `${day ?? ''}.${month ?? ''}.${year ?? ''}`;
 }
 
+/** Polish plural for "strona": 1 strona, 2–4 strony, 5+ stron (12–14 → stron). */
+export function pluralPages(count: number): string {
+  if (count === 1) return 'strona';
+  const lastDigit = count % 10;
+  const lastTwo = count % 100;
+  if (lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14)) return 'strony';
+  return 'stron';
+}
+
 export function formatPageList(pages: number[]): string {
   return pages.join(', ');
 }

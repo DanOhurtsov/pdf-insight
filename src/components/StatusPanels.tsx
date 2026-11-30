@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { formatBytes } from '../lib/format';
+import { formatBytes, pluralPages } from '../lib/format';
 import type { ExtractedPdf } from '../lib/pdf';
 import { ExtractionNotice } from './ExtractionNotice';
 
@@ -25,14 +25,13 @@ export function ReadyPanel({
   const readablePages = doc.pageCount - doc.pagesWithoutText.length;
   return (
     <section className="card" aria-labelledby="ready-heading">
-      <p className="eyebrow">Krok 2 · Tekst odczytany</p>
+      <p className="eyebrow">Tekst odczytany · gotowe do analizy</p>
       <h2 id="ready-heading" ref={headingRef} tabIndex={-1} className="break">
         {doc.fileName}
       </h2>
       <p className="muted">
-        {formatBytes(doc.fileSize)} · {doc.pageCount} {doc.pageCount === 1 ? 'strona' : 'stron(y)'}{' '}
-        · tekst na {readablePages} z {doc.pageCount} · {doc.charCount.toLocaleString('pl-PL')}{' '}
-        znaków
+        {formatBytes(doc.fileSize)} · {doc.pageCount} {pluralPages(doc.pageCount)} · tekst na{' '}
+        {readablePages} z {doc.pageCount} · {doc.charCount.toLocaleString('pl-PL')} znaków
       </p>
       <ExtractionNotice
         pageCount={doc.pageCount}

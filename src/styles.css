@@ -83,6 +83,11 @@ p {
   border-radius: 4px;
 }
 
+/* Headings receive focus programmatically to announce new states; no ring needed. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
 .visually-hidden {
   position: absolute !important;
   width: 1px;
