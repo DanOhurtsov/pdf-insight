@@ -29,7 +29,7 @@ export interface Dependencies {
   now?: () => number;
 }
 
-const DEFAULT_TIMEOUT_MS = 25_000;
+const DEFAULT_TIMEOUT_MS = 40_000;
 
 const ERROR_STATUS: Record<ApiErrorCode, number> = {
   bad_request: 400,

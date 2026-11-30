@@ -15,7 +15,7 @@ export class ApiError extends Error {
 }
 
 /** Whole-request timeout: covers the API's own retry after an invalid AI answer. */
-export const REQUEST_TIMEOUT_MS = 70_000;
+export const REQUEST_TIMEOUT_MS = 90_000;
 
 export function toAnalyzeRequest(doc: ExtractedPdf): AnalyzeRequest {
   return {
