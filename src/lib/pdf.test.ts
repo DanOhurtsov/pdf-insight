@@ -9,6 +9,7 @@ import {
   readPageTexts,
   selectPageText,
 } from './pdf';
+import type { PdfDocumentLike } from './pdf';
 
 async function loadPages(bytes: Uint8Array): Promise<string[]> {
   const doc = await getDocument({ data: bytes }).promise;
@@ -86,5 +87,60 @@ describe('PDF.js extraction on generated fixtures', () => {
     await expect(getDocument({ data: bytes }).promise).rejects.toMatchObject({
       name: 'InvalidPDFException',
     });
+  });
+});
+
+/**
+ * Safari's ReadableStream has no Symbol.asyncIterator, so `for await` over a
+ * PDF.js text stream throws there. Emulate that by removing the iterator.
+ */
+function streamWithoutAsyncIterator(chunks: unknown[]): ReadableStream {
+  const stream = new ReadableStream({
+    start(controller) {
+      for (const chunk of chunks) controller.enqueue(chunk);
+      controller.close();
+    },
+  });
+  Object.defineProperty(stream, Symbol.asyncIterator, { value: undefined });
+  return stream;
+}
+
+describe('readPageTexts with streams lacking Symbol.asyncIterator (Safari)', () => {
+  it('reads every chunk via getReader() and detects empty pages', async () => {
+    const pages: unknown[][] = [
+      [
+        { items: [{ str: 'Umowa serwisowa', hasEOL: true }], styles: {}, lang: 'pl' },
+        { items: [{ str: 'Strona pierwsza z treścią.', hasEOL: false }], styles: {}, lang: null },
+      ],
+      [{ items: [], styles: {}, lang: null }],
+      [{ items: [{ type: 'beginMarkedContent' }, { str: 'Trzecia strona tekstu.' }] }],
+    ];
+    const streams: ReadableStream[] = [];
+    const doc: PdfDocumentLike = {
+      numPages: pages.length,
+      getPage: (pageNumber) => {
+        const stream = streamWithoutAsyncIterator(pages[pageNumber - 1] ?? []);
+        streams.push(stream);
+        return Promise.resolve({ streamTextContent: () => stream });
+      },
+    };
+
+    // Guard: the old `for await` path really fails on such a stream.
+    const probe = streamWithoutAsyncIterator([]) as unknown as AsyncIterable<unknown>;
+    const iterateWithForAwait = async () => {
+      const seen: unknown[] = [];
+      for await (const chunk of probe) seen.push(chunk);
+      return seen;
+    };
+    await expect(iterateWithForAwait()).rejects.toThrow(TypeError);
+
+    const texts = await readPageTexts(doc);
+    expect(texts).toEqual([
+      'Umowa serwisowa\nStrona pierwsza z treścią.',
+      '',
+      'Trzecia strona tekstu.',
+    ]);
+    expect(selectPageText(texts).pagesWithoutText).toEqual([2]);
+    expect(streams.every((stream) => !stream.locked)).toBe(true);
   });
 });

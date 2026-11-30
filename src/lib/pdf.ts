@@ -122,12 +122,19 @@ export function selectPageText(
   return { pages, pagesWithoutText, truncated, lastIncludedPage, charCount };
 }
 
+interface TextStreamReader {
+  read(): Promise<{ done: boolean; value?: unknown }>;
+  releaseLock?: () => void;
+}
+
+export interface PdfPageLike {
+  streamTextContent(): { getReader(): TextStreamReader };
+  cleanup?: () => unknown;
+}
+
 export interface PdfDocumentLike {
   numPages: number;
-  getPage(pageNumber: number): Promise<{
-    getTextContent(): Promise<{ items: object[] }>;
-    cleanup?: () => unknown;
-  }>;
+  getPage(pageNumber: number): Promise<PdfPageLike>;
 }
 
 function itemText(item: object): string {
@@ -136,12 +143,38 @@ function itemText(item: object): string {
   return str + eol;
 }
 
+/**
+ * Reads a page's text items chunk by chunk with an explicit stream reader.
+ * PDF.js `getTextContent()` iterates the stream with `for await`, which fails
+ * in Safari because its ReadableStream has no `Symbol.asyncIterator`.
+ */
+export async function readTextItems(page: PdfPageLike): Promise<object[]> {
+  const reader = page.streamTextContent().getReader();
+  const items: object[] = [];
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (typeof value === 'object' && value !== null && 'items' in value) {
+        const chunk: unknown = value.items;
+        if (!Array.isArray(chunk)) continue;
+        for (const item of chunk as unknown[]) {
+          if (typeof item === 'object' && item !== null) items.push(item);
+        }
+      }
+    }
+  } finally {
+    reader.releaseLock?.();
+  }
+  return items;
+}
+
 export async function readPageTexts(doc: PdfDocumentLike): Promise<string[]> {
   const texts: string[] = [];
   for (let pageNumber = 1; pageNumber <= doc.numPages; pageNumber++) {
     const page = await doc.getPage(pageNumber);
-    const content = await page.getTextContent();
-    texts.push(content.items.map(itemText).join(''));
+    const items = await readTextItems(page);
+    texts.push(items.map(itemText).join(''));
     page.cleanup?.();
   }
   return texts;
