@@ -13,15 +13,15 @@ describe('normalizeAnalysis', () => {
         language: 'pl-PL',
         type: 'Umowa',
         title: '  Umowa   serwisowa ',
-        date: '12.03.2026',
+        date: '05.06.2026',
       },
       summary: 'A jest. B jest. C jest. D jest. E jest. F jest. G jest.',
       keyPoints: ['a', 'A', 'b', 'c', 'd', 'e', 'f', 'g', 'h'],
       entities: { organizations: ['X sp. z o.o.', 'X sp. z o.o.'], people: [] },
-      amounts: [{ value: '184 500,00', currency: 'zł', context: 'wdrożenie netto' }],
+      amounts: [{ value: '47 250,00', currency: 'zł', context: 'wdrożenie netto' }],
       dates: [
-        { date: '2026-03-12', context: 'podpisanie' },
-        { date: '2026-03-12', context: 'podpisanie' },
+        { date: '2026-06-05', context: 'podpisanie' },
+        { date: '2026-06-05', context: 'podpisanie' },
       ],
       keywords: ['crm', 'CRM', ''],
     };
@@ -38,13 +38,13 @@ describe('normalizeAnalysis', () => {
       language: 'pl',
       type: 'umowa',
       title: 'Umowa serwisowa',
-      date: '2026-03-12',
+      date: '2026-06-05',
     });
     expect(result.data.summary.split('. ')).toHaveLength(5);
     expect(result.data.keyPoints).toHaveLength(7);
     expect(result.data.entities.organizations).toEqual(['X sp. z o.o.']);
     expect(result.data.amounts).toEqual([
-      { value: 184500, currency: 'PLN', context: 'wdrożenie netto' },
+      { value: 47250, currency: 'PLN', context: 'wdrożenie netto' },
     ]);
     expect(result.data.dates).toHaveLength(1);
     expect(result.data.keywords).toEqual(['crm']);
@@ -69,10 +69,10 @@ describe('normalizeAnalysis', () => {
 describe('parseAmount', () => {
   it.each([
     [12500, 12500],
-    ['184 500,00', 184500],
-    ['8,600.50', 8600.5],
-    ['8.600', 8600],
-    ['12300', 12300],
+    ['47 250,00', 47250],
+    ['3,450.50', 3450.5],
+    ['3.450', 3450],
+    ['9100', 9100],
     ['1 250 000', 1250000],
     ['0,2', 0.2],
     ['abc', null],

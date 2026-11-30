@@ -16,7 +16,7 @@ describe('format helpers', () => {
   });
 
   it('formats full ISO dates for display only', () => {
-    expect(formatIsoDate('2026-03-12')).toBe('12.03.2026');
+    expect(formatIsoDate('2026-06-05')).toBe('05.06.2026');
     expect(formatIsoDate('2026-03')).toBe('2026-03');
   });
 });

@@ -71,7 +71,7 @@ describe('analysisSchema', () => {
   });
 
   it('requires ISO 8601 dates', () => {
-    for (const date of ['12.03.2026', '2026-13-01', '2026-02-30', 'marzec 2026']) {
+    for (const date of ['05.06.2026', '2026-13-01', '2026-02-30', 'marzec 2026']) {
       const value = sampleAnalysis();
       value.dates = [{ date, context: 'x' }];
       expect(validateAnalysis(value).success, date).toBe(false);
@@ -108,7 +108,7 @@ describe('analysisSchema', () => {
 
 describe('isIsoDate', () => {
   it('accepts full and reduced-precision ISO 8601 dates', () => {
-    expect(isIsoDate('2026-03-12')).toBe(true);
+    expect(isIsoDate('2026-06-05')).toBe(true);
     expect(isIsoDate('2024-02-29')).toBe(true);
     expect(isIsoDate('2026-03')).toBe(true);
     expect(isIsoDate('2026')).toBe(true);

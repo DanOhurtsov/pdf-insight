@@ -59,7 +59,7 @@ function cleanStringList(value: unknown, limit?: number): string[] {
   return limit === undefined ? result : result.slice(0, limit);
 }
 
-/** Parses "184 500,00", "8,600.50", "12300" etc. Returns null if ambiguous. */
+/** Parses "47 250,00", "3,450.50", "9100" etc. Returns null if ambiguous. */
 export function parseAmount(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string') return null;
@@ -73,7 +73,7 @@ export function parseAmount(value: unknown): number | null {
   } else if (lastComma > -1) {
     s = /,\d{1,2}$/.test(s) ? s.replace(',', '.') : s.replace(/,/g, '');
   } else if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) {
-    // "8.600" or "1.250.000" — dots used as thousands separators.
+    // "3.450" or "1.250.000" — dots used as thousands separators.
     s = s.replace(/\./g, '');
   }
   const parsed = Number(s);

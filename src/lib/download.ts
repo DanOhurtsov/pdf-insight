@@ -5,12 +5,12 @@ export function toJson(result: Analysis): string {
   return `${JSON.stringify(result, null, 2)}\n`;
 }
 
-/** "Umowa 14/2026.pdf" → "Umowa-14-2026.insight.json" */
+/** "Umowa 7/2025.pdf" → "Umowa-7-2025.insight.json" */
 export function jsonFileName(pdfName: string): string {
   const base = pdfName
     .replace(/\.pdf$/i, '')
     .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
+    .replace(/[\u0300-\u036f]/g, '')
     .replace(/[^\w.-]+/g, '-')
     .replace(/^-+|-+$/g, '');
   return `${base.length > 0 ? base : 'dokument'}.insight.json`;

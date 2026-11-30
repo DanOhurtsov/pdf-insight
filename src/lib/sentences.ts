@@ -67,7 +67,7 @@ function isAbbreviationBefore(text: string, punctuationIndex: number): boolean {
   const word = /([\p{L}.]+)$/u.exec(before)?.[1] ?? '';
   const normalized = word.toLowerCase().replace(/^\.+/, '');
   if (normalized.length === 0) return false;
-  // Initials ("A. Kowalczyk") and dotted forms ("o.o", "m.in") are abbreviations.
+  // Initials ("A. Nowak") and dotted forms ("o.o", "m.in") are abbreviations.
   // Lowercase single letters are not: Polish "2026 r." often ends a sentence.
   if (/^\p{Lu}$/u.test(word)) return true;
   if (normalized.includes('.')) return true;

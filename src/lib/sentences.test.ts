@@ -21,7 +21,7 @@ describe('splitSentences', () => {
   });
 
   it('does not split inside dates and decimal numbers', () => {
-    expect(countSentences('Termin to 12.03.2026 i kwota 1.5 mln zł. Koniec.')).toBe(2);
+    expect(countSentences('Termin to 05.06.2026 i kwota 1.5 mln zł. Koniec.')).toBe(2);
   });
 
   it('handles empty input', () => {
